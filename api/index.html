@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>美元兌台幣趨勢</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+  <style>
+    body { max-width: 960px; margin: 40px auto; padding: 0 20px; font-family: system-ui, sans-serif; color: #0b0b0b; background: #ffffff; }
+    .chart { height: 420px; }
+    button { padding: 8px 16px; margin-right: 8px; font-size: 15px; cursor: pointer; border: 1px solid #c3c2b7; border-radius: 6px; background: white; color: #0b0b0b; }
+    button.active { background: #0b0b0b; color: white; }
+    .note { color: #52514e; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h1>美元兌台幣趨勢</h1>
+  <p id="summary">載入中…</p>
+  <p>
+    <button data-days="60">近 60 日</button>
+    <button data-days="250">近 250 日</button>
+    <button data-days="1250">近 1250 日</button>
+  </p>
+  <div class="chart"><canvas id="chart"></canvas></div>
+  <p class="note">日數為營業日。資料來源：中央銀行。僅呈現歷史資料，不構成投資建議。</p>
+
+  <script>
+    const summary = document.getElementById("summary");
+    const buttons = document.querySelectorAll("button");
+    let chart;
+
+    function line(label, rows, key, color) {
+      return {
+        label: label,
+        data: rows.map((row) => row[key]),
+        borderColor: color,
+        backgroundColor: color,
+        borderWidth: 2,
+        pointRadius: 0,
+      };
+    }
+
+    async function load(days) {
+      buttons.forEach((b) => b.classList.toggle("active", b.dataset.days === String(days)));
+
+      const response = await fetch(`/api/rates?days=${days}`);
+      if (!response.ok) throw new Error("API 錯誤");
+      const rows = await response.json();
+      if (rows.length === 0) {
+        summary.textContent = "資料庫還沒有資料，請先執行 etl。";
+        return;
+      }
+
+      const last = rows[rows.length - 1];
+      summary.textContent = `最新：${last.rate_date}，1 美元 = ${last.rate.toFixed(3)} 台幣（20 日均線 ${last.ma20.toFixed(3)}、60 日均線 ${last.ma60.toFixed(3)}）`;
+
+      if (chart) chart.destroy();
+      chart = new Chart(document.getElementById("chart"), {
+        type: "line",
+        data: {
+          labels: rows.map((row) => row.rate_date),
+          datasets: [
+            line("每日匯率", rows, "rate", "#257de0"),
+            line("20 日均線", rows, "ma20", "#f47230"),
+            line("60 日均線", rows, "ma60", "#00b894"),
+          ],
+        },
+        options: {
+          maintainAspectRatio: false,
+          animation: false,
+          interaction: { mode: "index", intersect: false },
+          scales: {
+            x: { ticks: { maxTicksLimit: 8, maxRotation: 0 }, grid: { display: false } },
+            y: { title: { display: true, text: "台幣 / 1 美元" } },
+          },
+        },
+      });
+    }
+
+    function show(days) {
+      load(days).catch(() => { summary.textContent = "讀取失敗，請確認 API 和資料庫有啟動。"; });
+    }
+
+    buttons.forEach((b) => b.addEventListener("click", () => show(Number(b.dataset.days))));
+    show(250);
+  </script>
+</body>
+</html>
