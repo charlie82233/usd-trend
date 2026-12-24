@@ -1,0 +1,8 @@
+SELECT
+    rate_date,
+    rate,
+    ROUND(AVG(rate) OVER (ORDER BY rate_date ROWS BETWEEN 19 PRECEDING AND CURRENT ROW), 3) AS ma20,
+    ROUND(AVG(rate) OVER (ORDER BY rate_date ROWS BETWEEN 59 PRECEDING AND CURRENT ROW), 3) AS ma60
+FROM usd_twd
+ORDER BY rate_date DESC
+LIMIT 10;
