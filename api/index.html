@@ -43,7 +43,7 @@
     async function load(days) {
       buttons.forEach((b) => b.classList.toggle("active", b.dataset.days === String(days)));
 
-      const response = await fetch(`/api/rates?days=${days}`);
+      const response = await fetch(location.hostname.endsWith("github.io") ? `rates-${days}.json` : `/api/rates?days=${days}`);
       if (!response.ok) throw new Error("API 錯誤");
       const rows = await response.json();
       if (rows.length === 0) {

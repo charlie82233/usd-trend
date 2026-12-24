@@ -1,0 +1,46 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 14 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: 啟動資料庫和 API
+        run: |
+          cp .env.example .env
+          docker compose up -d --build db api
+      - name: 抓取央行匯率
+        run: docker compose run --rm etl
+      - name: 產生網頁檔案
+        run: |
+          mkdir site
+          cp api/index.html site/
+          for days in 60 250 1250; do
+            curl -fsS --retry 10 --retry-delay 2 --retry-all-errors \
+              "http://localhost:8001/api/rates?days=$days" -o "site/rates-$days.json"
+            jq -e "length == $days" "site/rates-$days.json"
+          done
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - uses: actions/deploy-pages@v5
+        id: deployment

@@ -4,6 +4,8 @@
 
 ![趨勢圖](docs/screenshot.png)
 
+線上版：https://charlie82233.github.io/usd-trend/
+
 ## 架構
 
 ```
@@ -57,7 +59,7 @@ docker compose exec -T db psql -U usd -d usd_trend < sql/01_daily_change.sql
 
 ## 限制
 
-- 匯率需要手動執行 `etl` 更新，還沒有排程
+- 線上版由 GitHub Actions 定時更新；本機版需要手動執行 `etl`
 - 自動測試涵蓋資料轉換與 API 基本行為，尚未涵蓋資料庫寫入
 - 只呈現歷史資料，不做預測，也不構成投資建議
 
