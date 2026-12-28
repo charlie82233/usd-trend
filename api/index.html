@@ -21,6 +21,7 @@
 <body>
   <h1>美元兌台幣趨勢</h1>
   <p id="summary">載入中…</p>
+  <p id="ai-summary" hidden></p>
   <p>
     <button data-days="60">近 60 日</button>
     <button data-days="250">近 250 日</button>
@@ -131,6 +132,18 @@
       } finally {
         askButton.disabled = false;
       }
+    }
+
+    if (isOnline) {
+      fetch("summary.json")
+        .then((response) => (response.ok ? response.json() : null))
+        .then((data) => {
+          if (data === null) return;
+          const box = document.getElementById("ai-summary");
+          box.textContent = "AI 摘要（" + data.date + "）：" + data.text;
+          box.hidden = false;
+        })
+        .catch(() => {});
     }
 
     if (isOnline === false) {
