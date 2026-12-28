@@ -24,8 +24,10 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: 啟動資料庫和 API
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          cp .env.example .env
+          sed "s|^GEMINI_API_KEY=.*|GEMINI_API_KEY=$GEMINI_API_KEY|" .env.example > .env
           docker compose up -d --build db api
       - name: 抓取央行匯率
         run: docker compose run --rm etl
@@ -38,6 +40,11 @@ jobs:
               "http://localhost:8001/api/rates?days=$days" -o "site/rates-$days.json"
             jq -e "length == $days" "site/rates-$days.json"
           done
+      - name: 產生 AI 摘要
+        continue-on-error: true
+        run: |
+          docker compose exec -T api python summary.py > summary.json
+          mv summary.json site/
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
