@@ -10,6 +10,11 @@
     .chart { height: 420px; }
     button { padding: 8px 16px; margin-right: 8px; font-size: 15px; cursor: pointer; border: 1px solid #c3c2b7; border-radius: 6px; background: white; color: #0b0b0b; }
     button.active { background: #0b0b0b; color: white; }
+    #ask { display: none; margin-top: 32px; }
+    #ask form { display: flex; gap: 8px; }
+    #ask input { flex: 1; padding: 10px; font-size: 16px; border: 1px solid #c3c2b7; border-radius: 6px; }
+    #ask button { margin-right: 0; }
+    #ask pre { padding: 12px; background: #f4f4f2; border-radius: 6px; white-space: pre-wrap; }
     .note { color: #52514e; font-size: 14px; }
   </style>
 </head>
@@ -22,11 +27,27 @@
     <button data-days="1250">近 1250 日</button>
   </p>
   <div class="chart"><canvas id="chart"></canvas></div>
+
+  <section id="ask">
+    <h2>問問 AI</h2>
+    <form id="ask-form">
+      <input id="question" maxlength="200" required aria-label="匯率問題" placeholder="例如：11 月哪一天美元最貴？">
+      <button id="ask-button">提問</button>
+    </form>
+    <p id="answer" aria-live="polite"></p>
+    <details id="sql-box" hidden>
+      <summary>查看 AI 執行的 SQL</summary>
+      <pre id="sql"></pre>
+    </details>
+    <p class="note">AI 可能會出錯，請核對 SQL。問題會傳送給 Google，請勿輸入個人資料。</p>
+  </section>
+
   <p class="note">日數為營業日。資料來源：中央銀行。僅呈現歷史資料，不構成投資建議。</p>
 
   <script>
     const summary = document.getElementById("summary");
-    const buttons = document.querySelectorAll("button");
+    const buttons = document.querySelectorAll("button[data-days]");
+    const isOnline = location.hostname.endsWith("github.io");
     let chart;
 
     function line(label, rows, key, color) {
@@ -43,7 +64,7 @@
     async function load(days) {
       buttons.forEach((b) => b.classList.toggle("active", b.dataset.days === String(days)));
 
-      const response = await fetch(location.hostname.endsWith("github.io") ? `rates-${days}.json` : `/api/rates?days=${days}`);
+      const response = await fetch(isOnline ? `rates-${days}.json` : `/api/rates?days=${days}`);
       if (!response.ok) throw new Error("API 錯誤");
       const rows = await response.json();
       if (rows.length === 0) {
@@ -83,6 +104,39 @@
 
     buttons.forEach((b) => b.addEventListener("click", () => show(Number(b.dataset.days))));
     show(250);
+
+    const askButton = document.getElementById("ask-button");
+    const answer = document.getElementById("answer");
+    const sqlBox = document.getElementById("sql-box");
+
+    async function askAI(event) {
+      event.preventDefault();
+      askButton.disabled = true;
+      sqlBox.hidden = true;
+      answer.textContent = "查詢中…";
+      try {
+        const response = await fetch("/api/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: document.getElementById("question").value }),
+        });
+        const data = await response.json();
+        answer.textContent = response.ok ? data.answer : (response.status === 503 ? data.detail : "問題格式不正確。");
+        if (response.ok && data.queries.length > 0) {
+          document.getElementById("sql").textContent = data.queries.join("\n\n");
+          sqlBox.hidden = false;
+        }
+      } catch {
+        answer.textContent = "連線失敗，請確認 API 有啟動。";
+      } finally {
+        askButton.disabled = false;
+      }
+    }
+
+    if (isOnline === false) {
+      document.getElementById("ask").style.display = "block";
+      document.getElementById("ask-form").addEventListener("submit", askAI);
+    }
   </script>
 </body>
 </html>
