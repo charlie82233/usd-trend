@@ -1,10 +1,14 @@
+import logging
 import os
 from pathlib import Path
 
 import psycopg
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from psycopg.rows import dict_row
+from pydantic import BaseModel, Field
+
+from agent import ask
 
 app = FastAPI(title="USD Trend")
 
@@ -42,6 +46,19 @@ def get_rates(days: int = Query(default=250, ge=1, le=2500)):
         row_factory=dict_row,
     ) as conn:
         return conn.execute(RATES_SQL, (days,)).fetchall()
+
+
+class Question(BaseModel):
+    question: str = Field(min_length=1, max_length=200)
+
+
+@app.post("/api/ask")
+def ask_question(body: Question):
+    try:
+        return ask(body.question)
+    except Exception:
+        logging.exception("agent 發生錯誤")
+        raise HTTPException(status_code=503, detail="AI 暫時無法回答，可能是免費額度用完，請稍後再試。")
 
 
 @app.get("/")
